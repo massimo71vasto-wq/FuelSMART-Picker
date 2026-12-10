@@ -1,0 +1,166 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel SMART - Google Drive</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f0f4f8;
+  padding: 20px;
+  color: #17324d;
+}
+main {
+  max-width: 480px;
+  margin: 30px auto;
+  background: white;
+  padding: 25px;
+  border-radius: 20px;
+}
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border-radius: 10px;
+}
+input {
+  border: 1px solid #ccc;
+}
+button {
+  background: #1769aa;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+}
+button:disabled {
+  opacity: .5;
+}
+#status {
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Fuel SMART</h1>
+<h2>Archivio Google Drive</h2>
+
+<label for="client">Client ID Web</label>
+<input id="client" autocomplete="off">
+
+<label for="key">Chiave API Picker</label>
+<input id="key" type="password" autocomplete="off">
+
+<button id="start" disabled onclick="authorize()">
+  Seleziona cartella
+</button>
+
+<p id="status">Caricamento Google Picker...</p>
+</main>
+
+<script>
+let pickerReady = false;
+let gisReady = false;
+
+function status(message) {
+  document.getElementById('status').textContent = message;
+}
+
+function checkReady() {
+  if (pickerReady && gisReady) {
+    document.getElementById('start').disabled = false;
+    status('Pronto per il collegamento.');
+  }
+}
+
+function onGapiLoad() {
+  gapi.load('picker', function() {
+    pickerReady = true;
+    checkReady();
+  });
+}
+
+function onGisLoad() {
+  gisReady = true;
+  checkReady();
+}
+
+function authorize() {
+  const clientId =
+    document.getElementById('client').value.trim();
+  const apiKey =
+    document.getElementById('key').value.trim();
+
+  if (!clientId || !apiKey) {
+    status('Inserisci Client ID Web e chiave API.');
+    return;
+  }
+
+  const tokenClient =
+    google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: function(response) {
+        if (response.error) {
+          status('Errore: ' + response.error);
+          return;
+        }
+        openPicker(response.access_token, apiKey);
+      },
+      error_callback: function(error) {
+        status('Accesso non completato: ' + error.type);
+      }
+    });
+
+  tokenClient.requestAccessToken({prompt: 'consent'});
+}
+
+function openPicker(token, apiKey) {
+  try {
+    const view = new google.picker.DocsView(
+      google.picker.ViewId.FOLDERS
+    )
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(true);
+
+    const picker = new google.picker.PickerBuilder()
+      .setAppId('910393116528')
+      .setOAuthToken(token)
+      .setDeveloperKey(apiKey)
+      .setOrigin(window.location.origin)
+      .addView(view)
+      .setCallback(pickerCallback)
+      .build();
+
+    picker.setVisible(true);
+    status('Seleziona la cartella Archivio.');
+  } catch (error) {
+    status('Errore Picker: ' + error.message);
+  }
+}
+
+function pickerCallback(data) {
+  if (data.action === google.picker.Action.PICKED) {
+    const folder = data.docs[0];
+    status('Cartella selezionata: ' + folder.name +
+           ' | ID: ' + folder.id);
+  } else if (data.action === google.picker.Action.CANCEL) {
+    status('Selezione annullata.');
+  }
+}
+</script>
+
+<script async defer
+src="https://apis.google.com/js/api.js"
+onload="onGapiLoad()"></script>
+
+<script async defer
+src="https://accounts.google.com/gsi/client"
+onload="onGisLoad()"></script>
+
+</body>
+</html>
